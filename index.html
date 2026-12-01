@@ -16,6 +16,7 @@
         .join-card p { margin: 0 0 18px; font-size: 13px; color: #7f8c8d; }
         .join-card input { width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid #bdc3c7; border-radius: 8px; font-size: 15px; -webkit-user-select: text; user-select: text; }
         .btn-main { width: 100%; padding: 13px; background: #1f3a52; color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; }
+        .btn-main:disabled { opacity: 0.6; }
 
         #examScreen { display: none; min-height: 100vh; flex-direction: column; }
         .top-hud { position: sticky; top: 0; z-index: 50; background: #1f3a52; color: white; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
@@ -25,7 +26,8 @@
         .exam-body { flex: 1; padding: 16px; max-width: 820px; width: 100%; margin: 0 auto; position: relative; }
         .q-card { background: white; border-radius: 10px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); position: relative; }
         .q-header { font-weight: bold; color: #1f3a52; margin-bottom: 8px; display: flex; justify-content: space-between; }
-        .q-text { font-size: 16px; line-height: 1.6; margin-bottom: 12px; }
+        .q-text { font-size: 16px; line-height: 1.65; margin-bottom: 12px; }
+        .math-img { max-height: 44px; vertical-align: middle; margin: 0 2px; }
         .opt-btn { display: block; width: 100%; text-align: left; padding: 11px 14px; margin-bottom: 8px; border: 1.5px solid #d5dbdb; border-radius: 8px; background: #f8f9fa; font-size: 15px; cursor: pointer; }
         .opt-btn.selected { border-color: #2980b9; background: #ebf5fb; font-weight: bold; color: #1b4f72; }
         .tf-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px; border-bottom: 1px solid #eee; }
@@ -34,20 +36,17 @@
         .tf-btns button.active-f { background: #c0392b; color: white; border-color: #c0392b; }
         .fill-input { width: 100%; padding: 10px; border: 1.5px solid #2980b9; border-radius: 8px; font-size: 15px; -webkit-user-select: text; user-select: text; }
 
-        /* Hiển thị bù trừ võng mạc (POV) chống camera tốc độ màn trập nhanh */
         .pov-active .q-text { animation: povFlicker 0.033s infinite alternate; }
         @keyframes povFlicker {
             0% { text-shadow: 0 0 0 rgba(0,0,0,0.95); opacity: 0.96; }
             100% { text-shadow: 0.4px 0 0 rgba(0,0,0,0.65); opacity: 0.88; }
         }
 
-        /* Mặt nạ Cửa sổ đọc */
         #spotlightMask { position: fixed; inset: 46px 0 0 0; pointer-events: none; z-index: 40; display: none; }
         #maskTop { position: absolute; top: 0; left: 0; right: 0; background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(5px); }
         #maskBottom { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(5px); }
         #maskHandle { position: fixed; right: 12px; z-index: 45; background: #e67e22; color: white; padding: 8px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; box-shadow: 0 4px 10px rgba(0,0,0,0.3); touch-action: none; display: none; cursor: ns-resize; }
 
-        /* Khóa đỏ & Truy vấn ngược */
         .overlay-full { position: fixed; inset: 0; z-index: 9999; display: none; align-items: center; justify-content: center; padding: 24px; text-align: center; }
         #lockScreen { background: #c0392b; color: white; flex-direction: column; }
         #rqModal { background: rgba(15, 23, 42, 0.92); }
@@ -64,8 +63,9 @@
             <h1>🛡️ EDUSHIELD WEB</h1>
             <p>Phòng thi trực tuyến không cần cài đặt (iPhone / Android / PC)</p>
             <input type="text" id="inpSession" placeholder="Mã ca thi (VD: TOAN8A)" style="text-transform:uppercase; font-weight:bold;">
+            <input type="text" id="inpSbd" placeholder="Số báo danh / STT (VD: 01, 02...)" style="text-transform:uppercase; font-weight:bold;">
             <input type="text" id="inpName" placeholder="Họ và tên học sinh...">
-            <button class="btn-main" onclick="joinExam()">VÀO PHÒNG THI</button>
+            <button id="btnJoin" class="btn-main" onclick="joinExam()">VÀO PHÒNG THI</button>
         </div>
     </div>
 
@@ -76,7 +76,7 @@
             </div>
             <div style="display:flex; align-items:center; gap:8px;">
                 <span id="hudTimer" class="hud-badge">--:--</span>
-                <button class="btn-submit" onclick="submitExam(false)">Nộp bài</button>
+                <button id="btnSubmit" class="btn-submit" onclick="submitExam(false)">Nộp bài</button>
             </div>
         </div>
 
@@ -113,7 +113,7 @@
 
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-    import { getDatabase, ref, onValue, update } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+    import { getDatabase, ref, get, onValue, update } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
     const firebaseConfig = {
         apiKey: "AIzaSyA4WGe5Yj2RZekhSLVuOIWwcs4WARjQmpU",
@@ -134,7 +134,7 @@
     const devId = localStorage.getItem("edushield_web_id") || ("web_" + Math.random().toString(36).slice(2, 10));
     localStorage.setItem("edushield_web_id", devId);
 
-    let sessionId = "", studentName = "", sessionInfo = null;
+    let sessionId = "", studentSbd = "", studentKey = "", studentName = "", sessionInfo = null;
     let inExam = false, isLocked = false, isSubmitted = false;
     let violations = 0, sensorFlags = 0, lastFlagReason = "", lastUnlockToken = 0;
     let awayTimer = null, heartbeatTimer = null, countdownTimer = null;
@@ -143,50 +143,111 @@
 
     const LEVEL_ORDER = { NB: 1, TH: 2, VD: 3, VDC: 4, PT: 5, TOH: 6, ĐG: 7, ST: 8 };
 
-    window.joinExam = () => {
-        sessionId = document.getElementById("inpSession").value.trim().toUpperCase();
+    function renderKatexIn(el) {
+        if (window.renderMathInElement) {
+            renderMathInElement(el, {
+                delimiters: [
+                    { left: "$$", right: "$$", display: true },
+                    { left: "$", right: "$", display: false },
+                    { left: "\\(", right: "\\)", display: false },
+                    { left: "\\[", right: "\\]", display: true }
+                ],
+                throwOnError: false
+            });
+        }
+    }
+
+    window.joinExam = async () => {
+        sessionId = document.getElementById("inpSession").value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+        studentSbd = document.getElementById("inpSbd").value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
         studentName = document.getElementById("inpName").value.trim();
-        if (!sessionId || !studentName) return alert("Vui lòng nhập đủ Mã ca thi và Họ tên!");
 
-        document.getElementById("joinScreen").style.display = "none";
-        document.getElementById("examScreen").style.display = "flex";
-        document.getElementById("hudStudent").innerText = studentName;
-        inExam = true;
+        if (!sessionId || !studentSbd) return alert("Vui lòng nhập đủ Mã ca thi và Số báo danh (SBD)!");
 
-        try { document.documentElement.requestFullscreen?.(); } catch {}
-        setupAntiCheatListeners();
-        startHeartbeat();
+        const btn = document.getElementById("btnJoin");
+        btn.disabled = true; btn.innerText = "Đang kiểm tra SBD...";
 
-        onValue(ref(db, `mobile_sessions/${sessionId}/info`), (snap) => {
-            const info = snap.val();
-            if (!info) return;
-            const prevStatus = sessionInfo?.status;
-            sessionInfo = info;
-            applyShieldSettings(info);
-
-            if (info.status === "running" && prevStatus !== "running") {
-                renderExamContent(info);
-            } else if (info.status === "ended") {
-                stopAllTracking();
-                document.getElementById("hudStatus").innerText = "🏁 Ca thi đã kết thúc";
-                document.getElementById("lockScreen").style.display = "none";
-                alert("Ca thi đã kết thúc! Bạn có thể đóng trình duyệt.");
-            } else if (info.status === "waiting") {
-                document.getElementById("hudStatus").innerText = "🟡 Phòng chờ";
+        try {
+            // Kiểm tra danh sách lớp (nếu giáo viên có nạp sẵn)
+            const rosterSnap = await get(ref(db, `mobile_sessions/${sessionId}/info/roster`));
+            const roster = rosterSnap.val();
+            if (roster && Object.keys(roster).length > 0) {
+                if (!roster[studentSbd]) {
+                    btn.disabled = false; btn.innerText = "VÀO PHÒNG THI";
+                    return alert(`Số báo danh [${studentSbd}] không có trong danh sách lớp của ca thi này!`);
+                }
+                studentName = roster[studentSbd];
+            } else if (!studentName) {
+                btn.disabled = false; btn.innerText = "VÀO PHÒNG THI";
+                return alert("Vui lòng nhập Họ và tên học sinh!");
             }
-        });
 
-        onValue(ref(db, `mobile_sessions/${sessionId}/students/${devId}/unlock_token`), (snap) => {
-            const tk = Number(snap.val()) || 0;
-            if (isLocked && tk > lastUnlockToken) {
-                lastUnlockToken = tk;
-                unlockLocal();
+            // Kiểm tra khóa cứng 1 thiết bị / 1 SBD
+            studentKey = "sbd_" + studentSbd;
+            const stSnap = await get(ref(db, `mobile_sessions/${sessionId}/students/${studentKey}`));
+            const existing = stSnap.val();
+            if (existing && existing.device_lock && existing.device_lock !== devId && existing.state !== "submitted") {
+                btn.disabled = false; btn.innerText = "VÀO PHÒNG THI";
+                return alert(`SBD [${studentSbd}] đang thi trên một thiết bị khác! Nếu cần đổi máy dự phòng, hãy báo Giáo viên bấm "Cho phép đổi máy".`);
             }
-        });
+            if (existing && existing.state === "submitted") {
+                btn.disabled = false; btn.innerText = "VÀO PHÒNG THI";
+                return alert(`SBD [${studentSbd}] đã nộp bài ở ca thi này!`);
+            }
+
+            document.getElementById("joinScreen").style.display = "none";
+            document.getElementById("examScreen").style.display = "flex";
+            document.getElementById("hudStudent").innerText = `[${studentSbd}] ${studentName}`;
+            inExam = true;
+
+            try { document.documentElement.requestFullscreen?.(); } catch {}
+            setupAntiCheatListeners();
+            startHeartbeat();
+
+            onValue(ref(db, `mobile_sessions/${sessionId}/info`), (snap) => {
+                const info = snap.val();
+                if (!info || isSubmitted) return;
+                const prevStatus = sessionInfo?.status;
+                sessionInfo = info;
+                applyShieldSettings(info);
+
+                if (info.status === "running" && prevStatus !== "running") {
+                    renderExamContent(info);
+                } else if (info.status === "ended") {
+                    stopAllTracking();
+                    hideAllOverlays();
+                    document.getElementById("hudStatus").innerText = "🏁 Ca thi đã kết thúc";
+                    document.getElementById("btnSubmit").style.display = "none";
+                    alert("Ca thi đã kết thúc! Bạn có thể đóng trình duyệt.");
+                } else if (info.status === "waiting") {
+                    document.getElementById("hudStatus").innerText = "🟡 Phòng chờ";
+                }
+            });
+
+            onValue(ref(db, `mobile_sessions/${sessionId}/students/${studentKey}/unlock_token`), (snap) => {
+                const tk = Number(snap.val()) || 0;
+                if (isLocked && tk > lastUnlockToken) {
+                    lastUnlockToken = tk;
+                    unlockLocal();
+                }
+            });
+        } catch (err) {
+            btn.disabled = false; btn.innerText = "VÀO PHÒNG THI";
+            alert("Lỗi kết nối máy chủ: " + err.message);
+        }
     };
 
+    function hideAllOverlays() {
+        document.body.classList.remove("pov-active");
+        document.getElementById("spotlightMask").style.display = "none";
+        document.getElementById("maskHandle").style.display = "none";
+        document.getElementById("lockScreen").style.display = "none";
+        document.getElementById("rqModal").style.display = "none";
+    }
+
     function applyShieldSettings(info) {
-        document.body.classList.toggle("pov-active", info.enable_pov !== false);
+        if (isSubmitted) return hideAllOverlays();
+        document.body.classList.toggle("pov-active", info.enable_pov !== false && info.status === "running");
         const showMask = info.enable_mask !== false && info.status === "running";
         document.getElementById("spotlightMask").style.display = showMask ? "block" : "none";
         document.getElementById("maskHandle").style.display = showMask ? "block" : "none";
@@ -220,8 +281,8 @@
         document.addEventListener("contextmenu", e => e.preventDefault());
         document.addEventListener("copy", e => e.preventDefault());
 
-        // Bắt chạm đối phó vào khoảng trống
         document.getElementById("examBody").addEventListener("click", (e) => {
+            if (isSubmitted) return;
             if (!e.target.closest("button, input")) {
                 emptyTaps++;
                 if (emptyTaps >= 8) {
@@ -231,7 +292,6 @@
             }
         });
 
-        // Cảm biến góc nghiêng đặt máy phẳng trên bàn
         window.addEventListener("deviceorientation", (e) => {
             if (!inExam || isSubmitted || sessionInfo?.status !== "running") return;
             if (e.beta !== null && e.gamma !== null) {
@@ -321,9 +381,7 @@
             </div>`;
         }).join("");
 
-        if (window.renderMathInElement) {
-            renderMathInElement(body, { delimiters: [{ left: "$", right: "$", display: false }] });
-        }
+        renderKatexIn(body);
     }
 
     window.selectMc = (qId, oIdx, qIdx) => {
@@ -371,9 +429,7 @@
         `).join("");
         window._answerRq = finishRq;
 
-        if (window.renderMathInElement) {
-            renderMathInElement(modal, { delimiters: [{ left: "$", right: "$", display: false }] });
-        }
+        renderKatexIn(modal);
         modal.style.display = "flex";
         const t = setInterval(() => {
             sec--;
@@ -420,19 +476,26 @@
         } else if (rqTotal > 0 && rqPassed === 0 && advOk > 0) {
             anomaly = "Bất thường: Làm được câu khó nhưng trượt truy vấn ngược";
         }
-        return {
-            summary: `${score}đ (${correctCount}/${qs.length} câu)`,
-            anomaly
-        };
+        return { summary: `${score}đ (${correctCount}/${qs.length} câu)`, anomaly };
     }
 
     window.submitExam = (auto = false) => {
+        if (isSubmitted) return;
         if (!auto && !confirm("Xác nhận nộp bài thi?")) return;
         isSubmitted = true;
         const res = gradeExam();
         stopAllTracking();
-        update(ref(db, `mobile_sessions/${sessionId}/students/${devId}`), {
+        hideAllOverlays();
+
+        document.getElementById("hudStatus").innerText = "✅ Đã nộp bài";
+        document.getElementById("hudTimer").innerText = "Xong";
+        document.getElementById("btnSubmit").style.display = "none";
+        try { if (document.fullscreenElement) document.exitFullscreen?.(); } catch {}
+
+        update(ref(db, `mobile_sessions/${sessionId}/students/${studentKey}`), {
+            sbd: studentSbd,
             name: studentName,
+            device_lock: devId,
             client_type: "web",
             device_type: "Web",
             mode: "browser",
@@ -446,11 +509,14 @@
             anomaly_note: res.anomaly,
             last_seen: Date.now()
         });
+
         document.getElementById("examBody").innerHTML = `
             <div class="q-card" style="text-align:center; padding:40px 20px;">
                 <h2 style="color:#27ae60;">✅ ĐÃ NỘP BÀI THÀNH CÔNG</h2>
+                <p style="font-size:15px;">Thí sinh: <strong>[${studentSbd}] ${studentName}</strong></p>
                 <p style="font-size:18px;">Kết quả ghi nhận: <strong>${res.summary}</strong></p>
-                <p style="color:#7f8c8d;">Tín hiệu giám sát đã tự động ngắt. Em có thể thoát trình duyệt.</p>
+                <p style="color:#7f8c8d; font-size:13px;">Tín hiệu giám sát đã tự động ngắt hoàn toàn. Em có thể đóng trình duyệt.</p>
+                <button class="btn-main" style="max-width:220px; margin-top:12px;" onclick="location.reload()">Thoát về trang đầu</button>
             </div>`;
     };
 
@@ -469,9 +535,11 @@
     }
 
     function pushHeartbeat(forcedState = null) {
-        if (!sessionId || isSubmitted) return;
-        update(ref(db, `mobile_sessions/${sessionId}/students/${devId}`), {
+        if (!sessionId || !studentKey || isSubmitted) return;
+        update(ref(db, `mobile_sessions/${sessionId}/students/${studentKey}`), {
+            sbd: studentSbd,
             name: studentName,
+            device_lock: devId,
             client_type: "web",
             device_type: "Web",
             mode: "browser",
